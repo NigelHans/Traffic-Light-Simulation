@@ -66,6 +66,13 @@ timer = 0
 YELLOW_SLOW_THRESHOLD = 120  # px: cars farther than this should begin slowing
 YELLOW_DECEL = 0.08  # speed reduction per frame while deciding to stop
 
+# Rush hour toggle (affects spawn rate)
+rush_hour = False
+
+# Button geometry
+BUTTON_RECT = pygame.Rect(WIDTH - 160, 8, 150, 30)
+
+
 
 class TrafficLight:
     def __init__(self, x, y):
@@ -358,6 +365,15 @@ def draw_intersection():
         3,
     )
 
+    # Draw rush-hour toggle button
+    btn_color = (200, 80, 80) if rush_hour else (80, 200, 80)
+    pygame.draw.rect(screen, btn_color, BUTTON_RECT, border_radius=6)
+    pygame.draw.rect(screen, BLACK, BUTTON_RECT, 2, border_radius=6)
+    status = "RUSH: ON" if rush_hour else "RUSH: OFF"
+    btn_text = small_font.render(status, True, BLACK)
+    text_rect = btn_text.get_rect(center=BUTTON_RECT.center)
+    screen.blit(btn_text, text_rect)
+
 
 
 def get_axis_states(current_phase):
@@ -393,10 +409,18 @@ def get_spawn_interval(frame_count):
     # Dynamic demand profile: morning EW-heavy, midday balanced, evening NS-heavy.
     period = frame_count % 3600
     if period < 1200:
-        return 24
-    if period < 2400:
-        return 32
-    return 22
+        base = 24
+    elif period < 2400:
+        base = 32
+    else:
+        base = 22
+
+    # If rush hour is active, spawn more frequently (smaller interval)
+    if rush_hour:
+        return max(8, base // 2)
+    # When not in rush hour (default), use a longer interval to reduce traffic.
+    return max(base, base * 2)
+
 
 
 def get_spawn_direction(frame_count):
@@ -508,6 +532,17 @@ while running:
     for event in pygame.event.get():
         if event.type == pygame.QUIT:
             running = False
+        elif event.type == pygame.KEYDOWN:
+            if event.key == pygame.K_r:
+                rush_hour = not rush_hour
+                spawn_timer = 0
+                print(f"Rush hour set to {rush_hour}")
+        elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            mx, my = event.pos
+            if BUTTON_RECT.collidepoint(mx, my):
+                rush_hour = not rush_hour
+                spawn_timer = 0
+                print(f"Rush hour set to {rush_hour}")
 
     pygame.display.update()
     clock.tick(FPS)
